@@ -57,7 +57,7 @@ export default function Sidebar({ open, onClose }) {
             ))}
           </nav>
         </>}
-        <div className="nav-label">SUNOPLAY</div>
+        <div className="nav-label">{t('nav.more')}</div>
         <nav className="nav">
           <Item {...nav} href="/about" icon={<IInfo />}>{t('nav.about')}</Item>
           <Item {...nav} href="/donate" icon={<IGift />}>{t('nav.donate')}</Item>
