@@ -3,12 +3,11 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, coverUrl, fmtLong, fmtDate, fmtTime, plural, t as tx } from './Store';
 import { useViews } from './useViews';
-import RightPanel from './RightPanel';
 import Cover from './Cover';
 import Welcome from './Welcome';
 import Menu from './Menu';
 import { Seek } from './PlayerBar';
-import { IClock, IPlay, IPause, IClose, IChevron, IDisc, INote, IPlaylist } from './Icons';
+import { IClock, IPlay, IPause, IClose, IChevron, IDisc, INote, IPlaylist, IShuffle } from './Icons';
 
 // The home page (Feed).
 export default function ClassicFeed() {
@@ -112,7 +111,7 @@ export default function ClassicFeed() {
             </div>
             <Drum />
           </div>
-        ) : <div className="promo-spacer" />}
+        ) : <QuickPicks />}
         <div className="statsbox">
           <div className="rp-head"><h4>{tx('feed.statistics')}</h4><Link href="/statistics">{tx('feed.explore')}</Link></div>
           <div className="stat"><div><div className="lbl">{tx('feed.statTracks')}</div><div className="num">{library.tracks.length}</div></div><INote size={18} /></div>
@@ -120,10 +119,53 @@ export default function ClassicFeed() {
           <div className="stat"><div><div className="lbl">{tx('feed.statStreams')}</div><div className="num">{streams}</div></div><IDisc size={18} /></div>
         </div>
       </div>
-      <div className="only-narrow"><RightPanel inline /></div>
     </div>
   );
 }
+
+// Shown where the banner was once it's closed: recently played songs, topped up with a daily pick.
+function QuickPicks() {
+  const { library, history, trackMap, playlistMap, current, playing, playList, toggle } = useStore();
+  const picks = useMemo(() => {
+    const out = [];
+    for (const h of history) {
+      const tr = trackMap.get(h.id);
+      if (tr && !out.includes(tr)) out.push(tr);
+      if (out.length === 6) break;
+    }
+    // Fill the rest with a selection that changes once a day.
+    const day = Math.floor(Date.now() / 86400000);
+    const rest = library.tracks.filter((tr) => !out.includes(tr))
+      .map((tr) => ({ tr, k: (hash(tr.id) ^ (day * 2654435761)) >>> 0 }))
+      .sort((a, b) => a.k - b.k).map((x) => x.tr);
+    return [...out, ...rest].slice(0, 6);
+  }, [history, trackMap, library.tracks]);
+  if (!picks.length) return <div className="promo-spacer" />;
+  const ids = picks.map((x) => x.id);
+  return (
+    <div className="quick-card">
+      <div className="quick-head">
+        <div><h3>{tx('feed.quick')}</h3><p className="muted small">{tx('feed.quickSub')}</p></div>
+        <button className="btn ghost" onClick={() => playList(library.tracks.map((x) => x.id), 0, { shuffle: true })}><IShuffle size={16} /> {tx('feed.shuffleAll')}</button>
+      </div>
+      <div className="quick-grid">
+        {picks.map((tr, i) => {
+          const active = current?.id === tr.id;
+          return (
+            <button key={tr.id} className={`quick-item ${active ? 'active' : ''}`} onClick={() => (active ? toggle() : playList(ids, i))}>
+              <span className="quick-cover">
+                <Cover src={coverUrl(tr, playlistMap.get(tr.playlistId))} seed={tr.playlistId + tr.title} size={48} radius={8} />
+                <span className="mini-play">{active && playing ? <IPause size={16} /> : <IPlay size={16} />}</span>
+              </span>
+              <span className="mini-text"><span className="t-title">{tr.title}</span><span className="t-sub">{tr.artist || tx('common.unknownArtist')}</span></span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
 
 function ListRow({ href, cover, seed, title, meta, date, onPlay, menu }) {
   return (
