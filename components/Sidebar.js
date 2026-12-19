@@ -4,10 +4,11 @@ import { usePathname } from 'next/navigation';
 import { useStore, t, coverUrl } from './Store';
 import Cover from './Cover';
 import Flag from './Flag';
-import { IFeed, IClock, IGift, IHistory, IInfo, IPlaylist, IStats, IClose, IDisc } from './Icons';
+import { IFeed, IClock, IGift, IHistory, IUser, IAlbum, IInfo, IPlaylist, IStats, IClose, IDisc } from './Icons';
 
 function Item({ href, icon, children, path, onClose }) {
-  const active = href === '/' ? path === '/' : path.startsWith(href);
+  // "/artists" also stays lit on a single artist page ("/artist/…"); same for albums.
+  const active = href === '/' ? path === '/' : path.startsWith(href) || (href.endsWith('s') && path.startsWith(href.slice(0, -1) + '/'));
   return <Link href={href} className={`nav-item ${active ? 'active' : ''}`} onClick={onClose}>{icon}<span>{children}</span></Link>;
 }
 
@@ -35,6 +36,8 @@ export default function Sidebar({ open, onClose }) {
           <Item {...nav} href="/" icon={<IFeed />}>{t('nav.feed')}</Item>
           <Item {...nav} href="/new" icon={<IDisc />}>{t('nav.newReleases')}</Item>
           <Item {...nav} href="/playlists" icon={<IPlaylist />}>{t('nav.playlists')}</Item>
+          <Item {...nav} href="/artists" icon={<IUser />}>{t('nav.artists')}</Item>
+          <Item {...nav} href="/albums" icon={<IAlbum />}>{t('nav.albums')}</Item>
         </nav>
         <div className="nav-label">{t('nav.yourMusic')}</div>
         <nav className="nav">

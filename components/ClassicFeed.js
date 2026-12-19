@@ -98,7 +98,7 @@ export default function ClassicFeed() {
           <ListRow key={t.id} cover={coverUrl(t, playlistMap.get(t.playlistId))} seed={t.playlistId + t.title} title={t.title}
             meta={`${t.artist || tx('common.unknownArtist')} | ${fmtTime(t.duration)}`} date={fmtDate(t.addedAt)} onPlay={() => playList(newest.slice(0, 50).map((x) => x.id), i)} />
         ))}
-        <Link className="see-more" href={tab === 'playlists' ? '/playlists' : tab === 'recent' ? '/new' : `/search?tab=${tab}`}>{tx('common.seeAllLower')} <IChevron size={16} /></Link>
+        <Link className="see-more" href={tab === 'playlists' ? '/playlists' : tab === 'recent' ? '/new' : (tab === 'artists' ? '/artists' : '/albums')}>{tx('common.seeAllLower')} <IChevron size={16} /></Link>
       </div>
 
       <div className="bottom-row">

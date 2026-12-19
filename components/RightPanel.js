@@ -42,7 +42,7 @@ export default function RightPanel({ inline = false }) {
           : <div className="muted small">{tx('right.listenMoreEmpty')}</div>}
       </section>
       <section>
-        <div className="rp-head"><h4>{tx('right.artists')}</h4><Link href="/search?tab=artists">{tx('common.seeAll')}</Link></div>
+        <div className="rp-head"><h4>{tx('right.artists')}</h4><Link href="/artists">{tx('common.seeAll')}</Link></div>
         {artistList.slice(0, 3).map((a, i) => {
           const t = a.tracks.find((x) => x.hasCover) || a.tracks[0];
           return (
