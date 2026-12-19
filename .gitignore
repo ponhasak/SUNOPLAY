@@ -2,9 +2,3 @@ node_modules
 .next
 data/
 .env.local
-# Songs and images in music/ stay on your computer/server.
-# Playlist folders are kept in git through their .gitkeep files.
-music/**/*
-!music/*/
-!music/README.txt
-!music/*/.gitkeep
