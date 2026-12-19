@@ -1,7 +1,7 @@
 'use client';
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { coverUrl, fmtLong, useStore, plural } from '@/components/Store';
+import { coverUrl, fmtLong, useStore, plural, t as tx } from '@/components/Store';
 import PageHead from '@/components/PageHead';
 import TrackList from '@/components/TrackList';
 
@@ -26,22 +26,22 @@ export default function PlaylistPage() {
     return [...ts].sort(by).map((t) => t.id);
   }, [p, trackMap, sort, filter, plays]);
   if (loading) return null;
-  if (!p) return <div className="empty">This playlist isn’t available anymore.</div>;
+  if (!p) return <div className="empty">{tx('playlist.gone')}</div>;
   const dur = p.trackIds.reduce((a, x) => a + (trackMap.get(x)?.duration || 0), 0);
   return (
     <div>
-      <PageHead kicker="Playlist" title={p.name} sub={`${plural(p.trackIds.length, 'track')} · ${fmtLong(dur)}`}
+      <PageHead kicker={tx('playlist.kicker')} title={p.name} sub={`${plural(p.trackIds.length, 'track')} · ${fmtLong(dur)}`}
         cover={coverUrl(null, p)} seed={p.id} ids={ids} />
       {p.trackIds.length > 0 && (
         <div className="toolbar">
-          <input className="input sm" placeholder="Filter in playlist" value={filter} onChange={(e) => setFilter(e.target.value)} />
-          <select className="input sm" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-            <option value="file">File order</option><option value="title">Title</option><option value="artist">Artist</option>
-            <option value="added">Recently added</option><option value="plays">Most played</option>
+          <input className="input sm" placeholder={tx('playlist.filter')} value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <select className="input sm" value={sort} onChange={(e) => setSort(e.target.value)} aria-label={tx('playlist.sort')}>
+            <option value="file">{tx('playlist.sortFile')}</option><option value="title">{tx('playlist.sortTitle')}</option><option value="artist">{tx('playlist.sortArtist')}</option>
+            <option value="added">{tx('playlist.sortAdded')}</option><option value="plays">{tx('playlist.sortPlays')}</option>
           </select>
         </div>
       )}
-      <TrackList ids={ids} showPlaylist={false} emptyText={filter ? 'No songs match your filter.' : 'No songs here yet. Check back soon.'} />
+      <TrackList ids={ids} showPlaylist={false} emptyText={filter ? tx('playlist.noMatch') : tx('common.checkBack')} />
     </div>
   );
 }

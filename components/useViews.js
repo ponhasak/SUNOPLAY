@@ -1,11 +1,11 @@
 'use client';
 import { useMemo } from 'react';
-import { useStore } from './Store';
+import { useStore, t as tx } from './Store';
 
 // Rankings for Explore, Search and Statistics.
 // Charts use anonymous play counts from all listeners; until there are plays, newest songs fill in.
 export function useViews() {
-  const { library, charts } = useStore();
+  const { library, charts, lang } = useStore();
   return useMemo(() => {
     const tracks = library.tracks;
     const c = (id) => charts[id] || { w: 0, m: 0, t: 0 };
@@ -19,7 +19,7 @@ export function useViews() {
     const monthly = rankBy('m');
     const artists = new Map();
     for (const t of tracks) {
-      const k = t.artist || 'Unknown artist';
+      const k = t.artist || tx('common.unknownArtist');
       const a = artists.get(k) || { name: k, tracks: [], plays: 0, month: 0, newest: 0 };
       a.tracks.push(t); a.plays += c(t.id).t; a.month += c(t.id).m; a.newest = Math.max(a.newest, t.addedAt);
       artists.set(k, a);
@@ -34,5 +34,5 @@ export function useViews() {
     const albumList = [...albums.values()].sort((a, b) => a.name.localeCompare(b.name));
     const hasCharts = tracks.some((t) => c(t.id).t > 0);
     return { newest, weekly, monthly, artistList, albumList, hasCharts, count: c };
-  }, [library.tracks, charts]);
+  }, [library.tracks, charts, lang]); // eslint-disable-line
 }

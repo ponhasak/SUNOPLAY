@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useStore } from './Store';
-import { IFeed, IClock, IGift, IHeart, IHistory, IInfo, IPlaylist, IStats, IClose, IDisc } from './Icons';
-
-const DOTS = ['#f2558b', '#8b5cf6', '#22c3a6', '#f5a524', '#3b82f6', '#ef4444', '#a3a3c2'];
+import { useStore, t, coverUrl } from './Store';
+import Cover from './Cover';
+import Flag from './Flag';
+import { IFeed, IClock, IGift, IHistory, IInfo, IPlaylist, IStats, IClose, IDisc } from './Icons';
 
 function Item({ href, icon, children, path, onClose }) {
   const active = href === '/' ? path === '/' : path.startsWith(href);
@@ -13,43 +13,51 @@ function Item({ href, icon, children, path, onClose }) {
 
 export default function Sidebar({ open, onClose }) {
   const path = usePathname();
-  const { library } = useStore();
+  const { history, trackMap, playlistMap, playList, current } = useStore();
+  // Last 5 different songs this visitor played (saved in their browser).
+  const recent = [];
+  for (const h of history) {
+    const tr = trackMap.get(h.id);
+    if (tr && !recent.some((x) => x.id === tr.id)) recent.push(tr);
+    if (recent.length === 5) break;
+  }
+  const recentIds = recent.map((x) => x.id);
   const nav = { path, onClose };
   return (
     <>
       <div className={`drawer-bg ${open ? 'show' : ''}`} onClick={onClose} />
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <div className="logo-row">
-          <Link href="/" className="logo" onClick={onClose}>SUNOPLAY</Link>
-          <button className="icon-btn only-mobile" onClick={onClose} aria-label="Close menu"><IClose /></button>
+          <Link href="/" className="logo" onClick={onClose}>SUNOPLAY<Flag /></Link>
+          <button className="icon-btn only-mobile" onClick={onClose} aria-label={t('nav.closeMenu')}><IClose /></button>
         </div>
         <nav className="nav">
-          <Item {...nav} href="/" icon={<IFeed />}>Feed</Item>
-          <Item {...nav} href="/charts" icon={<IDisc />}>Top Charts</Item>
-          <Item {...nav} href="/playlists" icon={<IPlaylist />}>Playlists</Item>
+          <Item {...nav} href="/" icon={<IFeed />}>{t('nav.feed')}</Item>
+          <Item {...nav} href="/new" icon={<IDisc />}>{t('nav.newReleases')}</Item>
+          <Item {...nav} href="/playlists" icon={<IPlaylist />}>{t('nav.playlists')}</Item>
         </nav>
-        <div className="nav-label">Your music</div>
+        <div className="nav-label">{t('nav.yourMusic')}</div>
         <nav className="nav">
-          <Item {...nav} href="/favorites" icon={<IHeart />}>Favorites</Item>
-          <Item {...nav} href="/listen-later" icon={<IClock />}>Listen Later</Item>
-          <Item {...nav} href="/history" icon={<IHistory />}>History</Item>
-          <Item {...nav} href="/statistics" icon={<IStats />}>My Stats</Item>
+          <Item {...nav} href="/listen-later" icon={<IClock />}>{t('nav.listenLater')}</Item>
+          <Item {...nav} href="/history" icon={<IHistory />}>{t('nav.history')}</Item>
+          <Item {...nav} href="/statistics" icon={<IStats />}>{t('nav.myStats')}</Item>
         </nav>
-        {library.playlists.length > 0 && <>
-          <div className="nav-label">Your playlists</div>
-          <nav className="nav pl-nav">
-            {library.playlists.map((p, i) => (
-              <Link key={p.id} href={`/playlists/${p.id}`} onClick={onClose}
-                className={`pl-item ${path === `/playlists/${p.id}` ? 'active' : ''}`}>
-                <i className="dot" style={{ background: DOTS[i % DOTS.length] }} /><span>{p.name}</span>
-              </Link>
+        {recent.length > 0 && <>
+          <div className="nav-label">{t('nav.recent')}</div>
+          <nav className="nav recent-nav">
+            {recent.map((tr) => (
+              <button key={tr.id} className={`recent-item ${current?.id === tr.id ? 'active' : ''}`}
+                onClick={() => { playList(recentIds, recentIds.indexOf(tr.id)); onClose(); }} title={tr.title}>
+                <Cover src={coverUrl(tr, playlistMap.get(tr.playlistId))} seed={tr.playlistId + tr.title} size={30} radius={6} />
+                <span className="mini-text"><span className="t-title">{tr.title}</span><span className="t-sub">{tr.artist || t('common.unknownArtist')}</span></span>
+              </button>
             ))}
           </nav>
         </>}
         <div className="nav-label">SUNOPLAY</div>
         <nav className="nav">
-          <Item {...nav} href="/about" icon={<IInfo />}>About us</Item>
-          <Item {...nav} href="/donate" icon={<IGift />}>Donate</Item>
+          <Item {...nav} href="/about" icon={<IInfo />}>{t('nav.about')}</Item>
+          <Item {...nav} href="/donate" icon={<IGift />}>{t('nav.donate')}</Item>
         </nav>
       </aside>
     </>

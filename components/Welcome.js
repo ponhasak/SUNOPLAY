@@ -1,9 +1,11 @@
 'use client';
+import { useStore, t } from './Store';
 export default function Welcome() {
+  useStore(); // re-render when the language changes
   return (
     <div className="welcome card">
-      <h2>New music is on the way</h2>
-      <p className="muted">There are no songs here yet. Check back soon.</p>
+      <h2>{t('welcome.title')}</h2>
+      <p className="muted">{t('welcome.text')}</p>
     </div>
   );
 }

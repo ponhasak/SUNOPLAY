@@ -1,9 +1,9 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { coverUrl, fmtTime, useAudioTime, useStore } from './Store';
+import { coverUrl, fmtTime, useAudioTime, useStore, t as tx } from './Store';
 import Cover from './Cover';
-import { IPlus, IDown, IHeart, INext, IPause, IPlay, IPrev, IQueue, IRepeat, IShuffle, IVolume, IClose } from './Icons';
+import { IClock, IDown, INext, IPause, IPlay, IPrev, IQueue, IRepeat, IShuffle, IVolume, IClose } from './Icons';
 
 export function Seek({ className = '' }) {
   const { seek, current } = useStore();
@@ -15,7 +15,7 @@ export function Seek({ className = '' }) {
   return (
     <div className={`seek ${className}`}>
       <span className="time">{fmtTime(v)}</span>
-      <input type="range" min={0} max={d || 1} step={0.1} value={Math.min(v, d || 1)} aria-label="Seek"
+      <input type="range" min={0} max={d || 1} step={0.1} value={Math.min(v, d || 1)} aria-label={tx('player.seek')}
         style={{ '--p': `${pct}%` }} disabled={!current}
         onChange={(e) => setDrag(Number(e.target.value))}
         onPointerUp={() => { if (drag != null) { seek(drag); setDrag(null); } }}
@@ -30,11 +30,11 @@ function Volume() {
   const [prev, setPrev] = useState(0.8);
   return (
     <div className="volume">
-      <button className="icon-btn" aria-label={volume ? 'Mute' : 'Unmute'} onClick={() => { if (volume) { setPrev(volume); setVolume(0); } else setVolume(prev || 0.8); }}>
+      <button className="icon-btn" aria-label={volume ? tx('player.mute') : tx('player.unmute')} onClick={() => { if (volume) { setPrev(volume); setVolume(0); } else setVolume(prev || 0.8); }}>
         <IVolume size={18} level={volume === 0 ? 0 : volume < 0.5 ? 0.4 : 1} />
       </button>
       <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))}
-        style={{ '--p': `${volume * 100}%` }} aria-label="Volume" />
+        style={{ '--p': `${volume * 100}%` }} aria-label={tx('player.volume')} />
     </div>
   );
 }
@@ -43,9 +43,9 @@ function Queue({ onClose }) {
   const { queue, index, trackMap, playlistMap, jumpTo, removeFromQueue } = useStore();
   return (
     <div className="queue-panel">
-      <div className="modal-head"><h3>Queue</h3><button className="icon-btn" onClick={onClose} aria-label="Close queue"><IClose size={18} /></button></div>
+      <div className="modal-head"><h3>{tx('player.queue')}</h3><button className="icon-btn" onClick={onClose} aria-label={tx('player.closeQueue')}><IClose size={18} /></button></div>
       <div className="queue-list">
-        {!queue.length && <div className="muted small">Queue is empty. Play a playlist to fill it.</div>}
+        {!queue.length && <div className="muted small">{tx('player.queueEmpty')}</div>}
         {queue.map((id, i) => {
           const t = trackMap.get(id);
           if (!t) return null;
@@ -53,9 +53,9 @@ function Queue({ onClose }) {
             <div key={id + i} className={`q-row ${i === index ? 'active' : ''} ${i < index ? 'past' : ''}`}>
               <button className="q-main" onClick={() => jumpTo(i)}>
                 <Cover src={coverUrl(t, playlistMap.get(t.playlistId))} seed={t.playlistId + t.title} size={36} radius={6} />
-                <div className="mini-text"><div className="t-title">{t.title}</div><div className="t-sub">{t.artist || 'Unknown artist'}</div></div>
+                <div className="mini-text"><div className="t-title">{t.title}</div><div className="t-sub">{t.artist || tx('common.unknownArtist')}</div></div>
               </button>
-              {i !== index && <button className="icon-btn sm" onClick={() => removeFromQueue(i)} aria-label="Remove from queue"><IClose size={14} /></button>}
+              {i !== index && <button className="icon-btn sm" onClick={() => removeFromQueue(i)} aria-label={tx('player.removeQueue')}><IClose size={14} /></button>}
             </div>
           );
         })}
@@ -68,18 +68,18 @@ function Controls({ big }) {
   const { playing, toggle, next, prev, shuffle, setShuffle, repeat, cycleRepeat } = useStore();
   return (
     <div className={`controls ${big ? 'big' : ''}`}>
-      {big && <button className={`icon-btn ${shuffle ? 'on' : ''}`} onClick={() => setShuffle(!shuffle)} aria-label="Shuffle"><IShuffle size={20} /></button>}
-      <button className="icon-btn" onClick={prev} aria-label="Previous"><IPrev size={big ? 26 : 18} /></button>
-      <button className="play-btn" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <IPause size={big ? 30 : 20} /> : <IPlay size={big ? 30 : 20} />}</button>
-      <button className="icon-btn" onClick={() => next(false)} aria-label="Next"><INext size={big ? 26 : 18} /></button>
-      {big && <button className={`icon-btn ${repeat !== 'off' ? 'on' : ''}`} onClick={cycleRepeat} aria-label={`Repeat ${repeat}`}><IRepeat size={20} one={repeat === 'one'} /></button>}
+      {big && <button className={`icon-btn ${shuffle ? 'on' : ''}`} onClick={() => setShuffle(!shuffle)} aria-label={tx('common.shuffle')}><IShuffle size={20} /></button>}
+      <button className="icon-btn" onClick={prev} aria-label={tx('player.previous')}><IPrev size={big ? 26 : 18} /></button>
+      <button className="play-btn" onClick={toggle} aria-label={playing ? tx('common.pause') : tx('common.play')}>{playing ? <IPause size={big ? 30 : 20} /> : <IPlay size={big ? 30 : 20} />}</button>
+      <button className="icon-btn" onClick={() => next(false)} aria-label={tx('player.next')}><INext size={big ? 26 : 18} /></button>
+      {big && <button className={`icon-btn ${repeat !== 'off' ? 'on' : ''}`} onClick={cycleRepeat} aria-label={`${tx('player.repeat')}: ${repeat}`}><IRepeat size={20} one={repeat === 'one'} /></button>}
     </div>
   );
 }
 
 export default function PlayerBar() {
   const s = useStore();
-  const { current, playing, toggle, next, prev, shuffle, setShuffle, repeat, cycleRepeat, isFav, toggleFav, isLater, toggleLater, playlistMap } = s;
+  const { current, shuffle, setShuffle, repeat, cycleRepeat, isLater, toggleLater, playlistMap } = s;
   const [full, setFull] = useState(false);
   const [showQueue, setShowQueue] = useState(false);
   const pl = current && playlistMap.get(current.playlistId);
@@ -90,25 +90,22 @@ export default function PlayerBar() {
         <div className="pb-track" onClick={() => current && setFull(true)}>
           <Cover src={art} seed={current ? current.playlistId + current.title : 'idle'} size={44} radius={8} />
           <div className="mini-text">
-            <div className="t-title">{current ? current.title : 'Nothing playing'}</div>
-            <div className="t-sub">{current ? current.artist || 'Unknown artist' : 'Pick a song to start'}</div>
+            <div className="t-title">{current ? current.title : tx('player.nothing')}</div>
+            <div className="t-sub">{current ? current.artist || tx('common.unknownArtist') : tx('player.pick')}</div>
           </div>
         </div>
         <Controls />
         <div className="pb-actions">
-          <button className={`icon-btn heart ${current && isFav(current.id) ? 'on' : ''}`} disabled={!current} onClick={() => current && toggleFav(current.id)} aria-label="Favorite">
-            <IHeart size={18} filled={current && isFav(current.id)} />
-          </button>
-          <button className={`icon-btn hide-sm ${current && isLater(current.id) ? 'on' : ''}`} disabled={!current} onClick={() => current && toggleLater(current.id)} aria-label="Listen later" title="Listen later">
-            <IPlus size={18} />
+          <button className={`icon-btn ${current && isLater(current.id) ? 'on' : ''}`} disabled={!current} onClick={() => current && toggleLater(current.id)} aria-label={tx('menu.listenLater')} title={tx('menu.listenLater')}>
+            <IClock size={18} />
           </button>
         </div>
         <Seek className="pb-seek" />
         <div className="pb-right">
           <Volume />
-          <button className={`icon-btn ${shuffle ? 'on' : ''}`} onClick={() => setShuffle(!shuffle)} aria-label="Shuffle" title="Shuffle"><IShuffle size={18} /></button>
-          <button className={`icon-btn ${showQueue ? 'on' : ''}`} onClick={() => setShowQueue((v) => !v)} aria-label="Queue" title="Queue"><IQueue size={18} /></button>
-          <button className={`icon-btn ${repeat !== 'off' ? 'on' : ''}`} onClick={cycleRepeat} aria-label={`Repeat: ${repeat}`} title={`Repeat: ${repeat}`}><IRepeat size={18} one={repeat === 'one'} /></button>
+          <button className={`icon-btn ${shuffle ? 'on' : ''}`} onClick={() => setShuffle(!shuffle)} aria-label={tx('common.shuffle')} title={tx('common.shuffle')}><IShuffle size={18} /></button>
+          <button className={`icon-btn ${showQueue ? 'on' : ''}`} onClick={() => setShowQueue((v) => !v)} aria-label={tx('player.queue')} title={tx('player.queue')}><IQueue size={18} /></button>
+          <button className={`icon-btn ${repeat !== 'off' ? 'on' : ''}`} onClick={cycleRepeat} aria-label={`${tx('player.repeat')}: ${repeat}`} title={`${tx('player.repeat')}: ${repeat}`}><IRepeat size={18} one={repeat === 'one'} /></button>
         </div>
         <MiniProgress />
       </footer>
@@ -118,17 +115,17 @@ export default function PlayerBar() {
           <div className="np-bg" style={art ? { backgroundImage: `url(${art})` } : undefined} />
           <div className="np-inner">
             <div className="np-top">
-              <button className="icon-btn" onClick={() => setFull(false)} aria-label="Close player"><IDown size={26} /></button>
-              <div className="np-from"><div className="muted small">Playing from</div>{pl ? <Link href={`/playlists/${pl.id}`} onClick={() => setFull(false)}>{pl.name}</Link> : 'Library'}</div>
-              <button className="icon-btn" onClick={() => { setFull(false); setShowQueue(true); }} aria-label="Queue"><IQueue size={22} /></button>
+              <button className="icon-btn" onClick={() => setFull(false)} aria-label={tx('player.closePlayer')}><IDown size={26} /></button>
+              <div className="np-from"><div className="muted small">{tx('player.playingFrom')}</div>{pl ? <Link href={`/playlists/${pl.id}`} onClick={() => setFull(false)}>{pl.name}</Link> : tx('common.library')}</div>
+              <button className="icon-btn" onClick={() => { setFull(false); setShowQueue(true); }} aria-label={tx('player.queue')}><IQueue size={22} /></button>
             </div>
             <Cover src={art} seed={current.playlistId + current.title} className="np-cover" radius={16} />
             <div className="np-meta">
               <div className="mini-text">
                 <div className="np-title">{current.title}</div>
-                <div className="t-sub">{current.artist || 'Unknown artist'}</div>
+                <div className="t-sub">{current.artist || tx('common.unknownArtist')}</div>
               </div>
-              <button className={`icon-btn heart ${isFav(current.id) ? 'on' : ''}`} onClick={() => toggleFav(current.id)} aria-label="Favorite"><IHeart size={24} filled={isFav(current.id)} /></button>
+              <button className={`icon-btn ${isLater(current.id) ? 'on' : ''}`} onClick={() => toggleLater(current.id)} aria-label={tx('menu.listenLater')}><IClock size={24} /></button>
             </div>
             <Seek className="np-seek" />
             <Controls big />

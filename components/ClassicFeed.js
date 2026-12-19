@@ -1,18 +1,18 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { useStore, coverUrl, fmtLong, fmtDate, fmtTime, plural } from './Store';
+import { useStore, coverUrl, fmtLong, fmtDate, fmtTime, plural, t as tx } from './Store';
 import { useViews } from './useViews';
 import RightPanel from './RightPanel';
 import Cover from './Cover';
 import Welcome from './Welcome';
 import Menu from './Menu';
 import { Seek } from './PlayerBar';
-import { IHeart, IPlay, IPause, IClose, IChevron, IDisc, INote } from './Icons';
+import { IClock, IPlay, IPause, IClose, IChevron, IDisc, INote, IPlaylist } from './Icons';
 
-// The original dark "Feed" home page, used by the classic skin.
+// The home page (Feed).
 export default function ClassicFeed() {
-  const { library, loading, playlistMap, trackMap, current, playing, playList, toggle, isFav, toggleFav, favorites, plays, addToQueue, toggleLater } = useStore();
+  const { library, loading, playlistMap, trackMap, current, playing, playList, toggle, isLater, plays, addToQueue, toggleLater } = useStore();
   const { newest, artistList, albumList } = useViews();
   const [tab, setTab] = useState('playlists');
   const [banner, setBanner] = useState(true);
@@ -25,7 +25,6 @@ export default function ClassicFeed() {
   const featured = current || newest[0];
   const fpl = featured && playlistMap.get(featured.playlistId);
   const streams = Object.entries(plays).reduce((a, [id, n]) => a + (trackMap.has(id) ? n : 0), 0);
-  const likes = favorites.filter((id) => trackMap.has(id)).length;
   const plDur = (p) => p.trackIds.reduce((a, id) => a + (trackMap.get(id)?.duration || 0), 0);
 
   if (loading) return <div className="loading"><span className="eq big"><i /><i /><i /></span></div>;
@@ -35,7 +34,7 @@ export default function ClassicFeed() {
     return library.playlists.slice(0, 6).map((p) => (
       <ListRow key={p.id} href={`/playlists/${p.id}`} cover={coverUrl(null, p)} seed={p.id} title={p.name}
         meta={`${plural(p.trackIds.length, 'track')} | ${fmtTime(plDur(p))}`} date={fmtDate(p.mtime)} onPlay={() => playList(p.trackIds, 0)}
-        menu={[{ label: 'Shuffle play', onClick: () => playList(p.trackIds, 0, { shuffle: true }) }]} />
+        menu={[{ label: tx('menu.shufflePlay'), onClick: () => playList(p.trackIds, 0, { shuffle: true }) }]} />
     ));
   }
 
@@ -45,10 +44,10 @@ export default function ClassicFeed() {
         {potd && (
           <Link href={`/playlists/${potd.id}`} className="potd card-grad">
             <div className="small muted-2">{plural(potd.trackIds.length, 'track')} | {fmtLong(potdDur)}</div>
-            <h3>Playlist of the day</h3>
+            <h3>{tx('feed.playlistOfDay')}</h3>
             <div className="potd-art">
               <Cover src={coverUrl(null, potd)} seed={potd.id} size="100%" radius={12} />
-              <button className="potd-play" onClick={(e) => { e.preventDefault(); playList(potd.trackIds, 0); }} aria-label="Play playlist of the day"><IPlay size={20} /></button>
+              <button className="potd-play" onClick={(e) => { e.preventDefault(); playList(potd.trackIds, 0); }} aria-label={tx('feed.playPotd')}><IPlay size={20} /></button>
             </div>
             <div className="potd-name">{potd.name}</div>
           </Link>
@@ -59,27 +58,27 @@ export default function ClassicFeed() {
             <div className="feature-shade" />
             <div className="feature-top">
               <div>
-                <div className="small muted-2">{featured.artist || 'Unknown artist'} | {fpl?.name}{featured.year ? `, ${featured.year}` : ''}</div>
+                <div className="small muted-2">{featured.artist || tx('common.unknownArtist')} | {fpl?.name}{featured.year ? `, ${featured.year}` : ''}</div>
                 <h3>{featured.title}</h3>
               </div>
               <div className="row">
-                <button className={`icon-btn heart ${isFav(featured.id) ? 'on' : ''}`} onClick={() => toggleFav(featured.id)} aria-label="Favorite"><IHeart filled={isFav(featured.id)} /></button>
-                <Menu items={[{ label: 'Add to queue', onClick: () => addToQueue(featured.id) }, { label: 'Listen later', onClick: () => toggleLater(featured.id) }]} />
+                <button className={`icon-btn ${isLater(featured.id) ? 'on' : ''}`} onClick={() => toggleLater(featured.id)} aria-label={tx('menu.listenLater')} title={tx('menu.listenLater')}><IClock /></button>
+                <Menu items={[{ label: tx('menu.playNext'), onClick: () => addToQueue(featured.id, true) }, { label: tx('menu.addQueue'), onClick: () => addToQueue(featured.id) }]} />
               </div>
             </div>
-            <button className="feature-play" aria-label="Play"
+            <button className="feature-play" aria-label={tx('common.play')}
               onClick={() => (current?.id === featured.id ? toggle() : playList(fpl ? fpl.trackIds : [featured.id], fpl ? fpl.trackIds.indexOf(featured.id) : 0))}>
               {current?.id === featured.id && playing ? <IPause size={26} /> : <IPlay size={26} />}
             </button>
             <div className="feature-bottom">
-              {current?.id === featured.id ? <Seek className="feature-seek" /> : <div className="small muted-2">Newest in the library · {fmtTime(featured.duration)}</div>}
+              {current?.id === featured.id ? <Seek className="feature-seek" /> : <div className="small muted-2">{tx('feed.newest', { d: fmtTime(featured.duration) })}</div>}
             </div>
           </div>
         )}
       </div>
 
       <div className="tabs" role="tablist">
-        {[['playlists', 'Playlists'], ['artists', 'Artists'], ['albums', 'Albums'], ['recent', 'Recently added']].map(([k, l]) => (
+        {[['playlists', tx('feed.tabPlaylists')], ['artists', tx('feed.tabArtists')], ['albums', tx('feed.tabAlbums')], ['recent', tx('feed.tabRecent')]].map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -93,32 +92,32 @@ export default function ClassicFeed() {
         {tab === 'albums' && (albumList.length ? albumList.slice(0, 6).map((a) => {
           const t = a.tracks.find((x) => x.hasCover) || a.tracks[0];
           return <ListRow key={a.name} href={`/album/${encodeURIComponent(a.name)}`} cover={coverUrl(t, playlistMap.get(t.playlistId))} seed={a.name}
-            title={a.name} meta={`${plural(a.tracks.length, 'track')} | ${a.artist || 'Various'}`} date={a.year || ''} onPlay={() => playList(a.tracks.map((x) => x.id), 0)} />;
-        }) : <div className="empty">No albums yet.</div>)}
+            title={a.name} meta={`${plural(a.tracks.length, 'track')} | ${a.artist || tx('common.various')}`} date={a.year || ''} onPlay={() => playList(a.tracks.map((x) => x.id), 0)} />;
+        }) : <div className="empty">{tx('feed.noAlbums')}</div>)}
         {tab === 'recent' && newest.slice(0, 6).map((t, i) => (
           <ListRow key={t.id} cover={coverUrl(t, playlistMap.get(t.playlistId))} seed={t.playlistId + t.title} title={t.title}
-            meta={`${t.artist || 'Unknown artist'} | ${fmtTime(t.duration)}`} date={fmtDate(t.addedAt)} onPlay={() => playList(newest.slice(0, 50).map((x) => x.id), i)} />
+            meta={`${t.artist || tx('common.unknownArtist')} | ${fmtTime(t.duration)}`} date={fmtDate(t.addedAt)} onPlay={() => playList(newest.slice(0, 50).map((x) => x.id), i)} />
         ))}
-        <Link className="see-more" href={tab === 'playlists' ? '/playlists' : tab === 'recent' ? '/search?sort=new' : `/search?tab=${tab}`}>See all <IChevron size={16} /></Link>
+        <Link className="see-more" href={tab === 'playlists' ? '/playlists' : tab === 'recent' ? '/new' : `/search?tab=${tab}`}>{tx('common.seeAllLower')} <IChevron size={16} /></Link>
       </div>
 
       <div className="bottom-row">
         {banner ? (
           <div className="promo">
-            <button className="icon-btn promo-x" onClick={closeBanner} aria-label="Dismiss"><IClose size={16} /></button>
+            <button className="icon-btn promo-x" onClick={closeBanner} aria-label={tx('common.dismiss')}><IClose size={16} /></button>
             <div className="promo-text">
-              <h3>Check the power<br />of free music</h3>
-              <p>Every song here is free to stream, no account needed. If you enjoy the music, a small donation helps keep new songs coming.</p>
-              <Link href="/donate" className="btn primary">Support us</Link>
+              <h3>{tx('feed.promo1')}<br />{tx('feed.promo2')}</h3>
+              <p>{tx('feed.promoText')}</p>
+              <Link href="/donate" className="btn primary">{tx('feed.supportUs')}</Link>
             </div>
             <Drum />
           </div>
         ) : <div className="promo-spacer" />}
         <div className="statsbox">
-          <div className="rp-head"><h4>Statistics</h4><Link href="/statistics">Explore</Link></div>
-          <div className="stat"><div><div className="lbl">Likes</div><div className="num">{likes}</div></div><IHeart size={18} /></div>
-          <div className="stat"><div><div className="lbl">Tracks</div><div className="num">{library.tracks.length}</div></div><INote size={18} /></div>
-          <div className="stat"><div><div className="lbl">Streams</div><div className="num">{streams}</div></div><IDisc size={18} /></div>
+          <div className="rp-head"><h4>{tx('feed.statistics')}</h4><Link href="/statistics">{tx('feed.explore')}</Link></div>
+          <div className="stat"><div><div className="lbl">{tx('feed.statTracks')}</div><div className="num">{library.tracks.length}</div></div><INote size={18} /></div>
+          <div className="stat"><div><div className="lbl">{tx('feed.statPlaylists')}</div><div className="num">{library.playlists.length}</div></div><IPlaylist size={18} /></div>
+          <div className="stat"><div><div className="lbl">{tx('feed.statStreams')}</div><div className="num">{streams}</div></div><IDisc size={18} /></div>
         </div>
       </div>
       <div className="only-narrow"><RightPanel inline /></div>
@@ -133,7 +132,7 @@ function ListRow({ href, cover, seed, title, meta, date, onPlay, menu }) {
       <div className="lr-main">{href ? <Link href={href} className="lr-title">{title}</Link> : <span className="lr-title">{title}</span>}<span className="lr-meta only-mobile-inline">{meta}</span></div>
       <span className="lr-meta hide-sm">{meta}</span>
       <span className="lr-date hide-sm">{date}</span>
-      <button className="icon-btn" onClick={onPlay} aria-label={`Play ${title}`}><IPlay size={16} /></button>
+      <button className="icon-btn" onClick={onPlay} aria-label={tx('common.playItem', { name: title })}><IPlay size={16} /></button>
       {menu ? <Menu items={menu} /> : <span className="icon-btn ghost-slot" />}
     </div>
   );

@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { t, setCurrentLang, plural as pluralize, formatDate, LANG_COOKIE } from '@/lib/i18n';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -24,11 +25,10 @@ export const coverUrl = (track, playlist) => {
   return null;
 };
 
-export function StoreProvider({ children }) {
+export function StoreProvider({ children, initialLang = 'en' }) {
   const [library, setLibrary] = useState({ playlists: [], tracks: [], charts: {} });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [favorites, setFavorites] = usePersisted('favorites', []);
   const [later, setLater] = usePersisted('later', []);
   const [history, setHistory] = usePersisted('history', []);
   const [plays, setPlays] = usePersisted('plays', {});
@@ -36,6 +36,15 @@ export function StoreProvider({ children }) {
   const [volume, setVolumeState] = usePersisted('volume', 0.8);
   const [shuffle, setShuffle] = usePersisted('shuffle', false);
   const [repeat, setRepeat] = usePersisted('repeat', 'off'); // off | all | one
+  // Language comes from the server (cookie, or the browser's language on a first visit),
+  // so pages are drawn in the right language from the start.
+  const [lang, setLangState] = useState(initialLang);
+  const setLang = useCallback((l) => {
+    setLangState(l);
+    document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`;
+  }, []);
+  setCurrentLang(lang);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const [queue, setQueue] = useState([]);
   const [index, setIndex] = useState(-1);
   const [playing, setPlaying] = useState(false);
@@ -159,7 +168,7 @@ export function StoreProvider({ children }) {
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
     const onEnded = () => next(true);
-    const onErr = () => { if (a.src) { notify('Could not play this file, skipping…'); setTimeout(() => next(true), 800); } };
+    const onErr = () => { if (a.src) { notify(t('toast.cantPlay')); setTimeout(() => next(true), 800); } };
     const onTime = () => {
       const t = a.currentTime;
       if (t > lastT && t - lastT < 2) {
@@ -200,7 +209,7 @@ export function StoreProvider({ children }) {
     const pl = playlistMap.get(current.playlistId);
     const art = coverUrl(current, pl);
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: current.title, artist: current.artist || 'Unknown artist', album: current.album || pl?.name || '',
+      title: current.title, artist: current.artist || t('common.unknownArtist'), album: current.album || pl?.name || '',
       artwork: art ? [{ src: art, sizes: '512x512' }] : [],
     });
     navigator.mediaSession.setActionHandler('play', () => audioRef.current?.play());
@@ -228,15 +237,11 @@ export function StoreProvider({ children }) {
   }, [current, playing]);
 
   // If a playing track's file disappears, keep going quietly; drop missing ids from lists.
-  const isFav = useCallback((id) => favorites.includes(id), [favorites]);
-  const toggleFav = useCallback((id) => {
-    setFavorites((f) => f.includes(id) ? f.filter((x) => x !== id) : [id, ...f]);
-  }, [setFavorites]);
   const isLater = useCallback((id) => later.includes(id), [later]);
   const toggleLater = useCallback((id) => {
     const has = later.includes(id);
     setLater((l) => has ? l.filter((x) => x !== id) : [...l.filter((x) => x !== id), id]);
-    notify(has ? 'Removed from Listen Later' : 'Added to Listen Later');
+    notify(has ? t('toast.removedLater') : t('toast.addedLater'));
   }, [later, setLater, notify]);
   const addToQueue = useCallback((id, playNext = false) => {
     const { queue: q, index: i } = st.current;
@@ -244,7 +249,7 @@ export function StoreProvider({ children }) {
     const nq = [...q];
     nq.splice(playNext ? i + 1 : nq.length, 0, id);
     setQueue(nq);
-    notify(playNext ? 'Will play next' : 'Added to queue');
+    notify(playNext ? t('toast.playNext') : t('toast.addedQueue'));
   }, [playAt, notify]);
   const removeFromQueue = useCallback((pos) => {
     const { queue: q, index: i } = st.current;
@@ -256,40 +261,12 @@ export function StoreProvider({ children }) {
   const clearHistory = useCallback(() => { setHistory([]); }, [setHistory]);
   const cycleRepeat = useCallback(() => setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off')), [setRepeat]);
 
-  // Personal data lives in this browser. Export/import lets a listener move it to another device.
-  const exportData = useCallback(() => {
-    const data = { app: 'SUNOPLAY', version: 1, exportedAt: new Date().toISOString(), favorites, later, history, plays, listenSec };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const el = document.createElement('a');
-    el.href = url; el.download = `sunoplay-my-music-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(el); el.click(); el.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, [favorites, later, history, plays, listenSec]);
-  const importData = useCallback(async (file) => {
-    try {
-      const d = JSON.parse(await file.text());
-      if (d.app !== 'SUNOPLAY') throw new Error();
-      const uniq = (a) => [...new Set(a)];
-      if (Array.isArray(d.favorites)) setFavorites((f) => uniq([...f, ...d.favorites.map(String)]));
-      if (Array.isArray(d.later)) setLater((l) => uniq([...l, ...d.later.map(String)]));
-      if (Array.isArray(d.history)) setHistory((h) => [...h, ...d.history.filter((x) => x && x.id && x.at)].sort((x, y) => y.at - x.at).slice(0, 500));
-      if (d.plays && typeof d.plays === 'object') setPlays((p) => { const o = { ...p }; for (const [k, v] of Object.entries(d.plays)) o[k] = (o[k] || 0) + (Number(v) || 0); return o; });
-      if (Number(d.listenSec)) setListenSec((x) => x + Number(d.listenSec));
-      notify('Your music was imported');
-    } catch { notify('That file is not a SUNOPLAY backup'); }
-  }, [setFavorites, setLater, setHistory, setPlays, setListenSec, notify]);
-  const clearAll = useCallback(() => {
-    setFavorites([]); setLater([]); setHistory([]); setPlays({}); setListenSec(0);
-    notify('Your data on this device was cleared');
-  }, [setFavorites, setLater, setHistory, setPlays, setListenSec, notify]);
-
   const value = {
     library, charts: library.charts || {}, loading, error, refresh, trackMap, playlistMap,
-    favorites, later, history, plays, listenSec, isFav, toggleFav, isLater, toggleLater, clearHistory,
+    lang, setLang, later, history, plays, listenSec, isLater, toggleLater, clearHistory,
     queue, index, current, playing, volume, shuffle, repeat, audioRef,
     playList, toggle, next, prev, seek, setVolume, setShuffle, cycleRepeat, addToQueue, removeFromQueue, jumpTo,
-    exportData, importData, clearAll, notify, toast,
+    notify, toast,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -298,11 +275,22 @@ export function StoreProvider({ children }) {
 export function useAudioTime() {
   const { audioRef } = useStore();
   const subscribe = useCallback((cb) => {
-    const a = audioRef.current;
-    if (!a) { const t = setTimeout(cb, 50); return () => clearTimeout(t); }
+    // The <audio> element is created just after the first render, so wait for it, then listen.
     const evs = ['timeupdate', 'durationchange', 'loadedmetadata', 'seeked', 'emptied'];
-    evs.forEach((e) => a.addEventListener(e, cb));
-    return () => evs.forEach((e) => a.removeEventListener(e, cb));
+    let a = null;
+    let poll = null;
+    const attach = () => {
+      a = audioRef.current;
+      if (!a) return false;
+      evs.forEach((e) => a.addEventListener(e, cb));
+      cb();
+      return true;
+    };
+    if (!attach()) poll = setInterval(() => { if (attach()) { clearInterval(poll); poll = null; } }, 50);
+    return () => {
+      if (poll) clearInterval(poll);
+      if (a) evs.forEach((e) => a.removeEventListener(e, cb));
+    };
   }, [audioRef]);
   const snap = useCallback(() => {
     const a = audioRef.current;
@@ -322,11 +310,11 @@ export const fmtTime = (s) => {
 export const fmtLong = (s) => {
   s = Math.floor(s || 0);
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-  const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  if (h) return `${pl(h, 'hour')} ${pl(m, 'minute')}`;
-  if (m) return pl(m, 'minute');
-  return pl(s % 60, 'second');
+  if (h) return `${pluralize(h, 'hour')} ${pluralize(m, 'minute')}`;
+  if (m) return pluralize(m, 'minute');
+  return pluralize(s % 60, 'second');
 };
-export const fmtDate = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+export const fmtDate = (ms) => formatDate(ms);
 
-export const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+export const plural = pluralize;
+export { t };
