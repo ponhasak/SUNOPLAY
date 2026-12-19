@@ -467,3 +467,13 @@ html[lang="km"] .t-title, html[lang="km"] .t-sub { line-height: 1.5; }
 .np-row:hover .mini-play, .np-row.active .mini-play { opacity: 1; }
 .np-row.active .t-title { color: var(--accent); }
 .np-row-dur { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Language switch and Donate button: same height and text size */
+.donate-btn { height: 40px; padding: 0 18px; font-size: 15px; box-sizing: border-box; }
+.lang-switch { height: 40px; padding: 3px; box-sizing: border-box; align-items: stretch; border-width: 1.5px; }
+.lang-switch button { height: 100%; padding: 0 16px; font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; }
+@media (max-width: 860px) {
+  .donate-btn { height: 36px; padding: 0 10px; font-size: 14px; }
+  .lang-switch { height: 36px; }
+  .lang-switch button { padding: 0 11px; font-size: 14px; }
+}
