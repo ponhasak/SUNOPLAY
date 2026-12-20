@@ -77,3 +77,9 @@ Titles, artists, albums, years and cover art are read from the files' tags.
 - **Colors:** CSS variables at the top of `app/globals.css`.
 
 Favorites, Listen Later, History and statistics are saved in the browser (localStorage), so each device keeps its own.
+
+## Get the latest version on another PC
+
+Download [`get-latest-from-github.bat`](https://github.com/ponhasak/SUNOPLAY/raw/main/get-latest-from-github.bat), put it **next to** your SUNOPLAY folder (for example in `D:\My Project\Next Js\`) and double-click it. It updates the folder from GitHub (or makes a fresh copy, keeping the old one as `SUNOPLAY-old-<date>` and bringing over your songs), then runs `npm install`.
+
+To send your changes back to GitHub, double-click `push-to-github.bat` inside the SUNOPLAY folder.
