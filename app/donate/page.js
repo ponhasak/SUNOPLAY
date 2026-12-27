@@ -26,6 +26,7 @@ export default function Donate() {
             <li>{t('donate.step2')}</li>
             <li>{t('donate.step3')}</li>
           </ol>
+          <img src="/dudu-bubu-thanks.gif" alt="" width={328} height={200} className="thanks-gif" />
           <p className="muted small">{t('donate.thanks')}</p>
         </div>
         <div className="qr-wrap">
