@@ -22,8 +22,19 @@ export const coverUrl = (track, playlist) => {
   if (track?.hasCover) return `/api/cover/t/${track.id}${track.coverV ? `?v=${track.coverV}` : ''}`;
   if (playlist?.hasCoverFile) return `/api/cover/p/${playlist.id}?v=${playlist.mtime}`;
   if (playlist?.coverTrackId) return `/api/cover/t/${playlist.coverTrackId}`;
-  return null;
+  return randomCover(track?.id || playlist?.trackIds?.[0] || playlist?.id);
 };
+
+// Cover library (public/covers): songs with no picture of their own get one of these.
+// The pick comes from the song's id, so a song always keeps the same cover.
+let COVER_LIB = [];
+export const setCoverLib = (list) => { if (Array.isArray(list)) COVER_LIB = list; };
+function randomCover(seed) {
+  if (!seed || !COVER_LIB.length) return null;
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619) >>> 0;
+  return `/covers/${encodeURIComponent(COVER_LIB[h % COVER_LIB.length])}`;
+}
 
 export function StoreProvider({ children, initialLang = 'en' }) {
   const [library, setLibrary] = useState({ playlists: [], tracks: [], charts: {} });
@@ -63,6 +74,7 @@ export function StoreProvider({ children, initialLang = 'en' }) {
       const r = await fetch('/api/library' + (force ? '?force=1' : ''), { cache: 'no-store' });
       const data = await r.json();
       if (data.error) throw new Error(data.error);
+      setCoverLib(data.covers);
       setLibrary((prev) => {
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
         return same(prev.tracks, data.tracks) && same(prev.playlists, data.playlists) && same(prev.charts, data.charts) ? prev : data;
