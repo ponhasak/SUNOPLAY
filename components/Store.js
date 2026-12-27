@@ -327,6 +327,9 @@ export const fmtLong = (s) => {
   return pluralize(s % 60, 'second');
 };
 export const fmtDate = (ms) => formatDate(ms);
+// A song counts as new for 3 days after it was added.
+export const NEW_DAYS = 3;
+export const isNew = (track) => !!track?.addedAt && Date.now() - track.addedAt < NEW_DAYS * 86400000;
 
 export const plural = pluralize;
 export { t };

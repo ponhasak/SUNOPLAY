@@ -478,3 +478,12 @@ html[lang="km"] .t-title, html[lang="km"] .t-sub { line-height: 1.5; }
   .lang-switch { height: 36px; }
   .lang-switch button { padding: 0 11px; font-size: 14px; }
 }
+
+/* NEW badge: songs added in the last 3 days */
+.new-badge {
+  display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 999px;
+  background: linear-gradient(135deg, #ff6a3d, #ff3d7f); color: #fff;
+  font-size: 10px; font-weight: 700; letter-spacing: .06em; line-height: 1.4;
+  vertical-align: middle; box-shadow: 0 0 10px rgba(255, 90, 80, .45);
+}
+.tile-new { position: absolute; top: 10px; left: 10px; margin: 0; font-size: 11px; padding: 3px 9px; z-index: 2; }

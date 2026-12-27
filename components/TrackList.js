@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { coverUrl, fmtTime, useStore, t } from './Store';
+import { coverUrl, fmtTime, isNew, useStore, t } from './Store';
 import Cover from './Cover';
 import Menu from './Menu';
 import { IClock, IFolder, IPause, IPlay, IQueue, IUser, INext, IDisc, ITrash } from './Icons';
@@ -26,7 +26,7 @@ export default function TrackList({ ids, showPlaylist = true, numbered = true, o
             <div className="trow-main" onClick={onPlay}>
               <Cover src={coverUrl(tr, pl)} seed={tr.playlistId + tr.title} size={40} radius={6} />
               <div className="trow-text">
-                <div className="t-title">{tr.title}</div>
+                <div className="t-title">{tr.title}{isNew(tr) && <span className="new-badge">{t('common.new')}</span>}</div>
                 <div className="t-sub">
                   <span className="link" onClick={(e) => { e.stopPropagation(); if (tr.artist) router.push(`/artist/${encodeURIComponent(tr.artist)}`); }}>{tr.artist || t('common.unknownArtist')}</span>
                 </div>
