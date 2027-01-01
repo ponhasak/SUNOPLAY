@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { coverUrl, fmtTime, useAudioTime, useStore, t as tx } from './Store';
 import Cover from './Cover';
+import AnimatedCover from './AnimatedCover';
 import { IClock, IDown, INext, IPause, IPlay, IPrev, IQueue, IRepeat, IShuffle, IVolume, IClose } from './Icons';
 
 export function Seek({ className = '' }) {
@@ -119,7 +120,7 @@ export default function PlayerBar() {
               <div className="np-from"><div className="muted small">{tx('player.playingFrom')}</div>{pl ? <Link href={`/playlists/${pl.id}`} onClick={() => setFull(false)}>{pl.name}</Link> : tx('common.library')}</div>
               <button className="icon-btn" onClick={() => { setFull(false); setShowQueue(true); }} aria-label={tx('player.queue')}><IQueue size={22} /></button>
             </div>
-            <Cover src={art} seed={current.playlistId + current.title} className="np-cover" radius={16} />
+            <AnimatedCover src={art} seed={current.playlistId + current.title} playing={s.playing} className="np-cover" radius={16} />
             <div className="np-meta">
               <div className="mini-text">
                 <div className="np-title">{current.title}</div>

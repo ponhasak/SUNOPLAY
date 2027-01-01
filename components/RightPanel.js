@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { coverUrl, fmtTime, useStore, t } from './Store';
 import { useViews } from './useViews';
 import Cover from './Cover';
+import AnimatedCover from './AnimatedCover';
 import { IClock, IPause, IPlay, IQueue, IUser } from './Icons';
 
 function Row({ tr, onPlay, active, playing }) {
@@ -54,7 +55,7 @@ export default function RightPanel() {
       <div className="np-card">
         <div className="np-art">
           {art && <div className="np-glow" style={{ backgroundImage: `url(${art})` }} />}
-          <Cover src={art} seed={song.playlistId + song.title} size="100%" radius={14} />
+          <AnimatedCover src={art} seed={song.playlistId + song.title} playing={isCurrent && playing} radius={14} />
           <button className="np-art-play" onClick={() => (isCurrent ? toggle() : playList(pl ? pl.trackIds : [song.id], pl ? pl.trackIds.indexOf(song.id) : 0))}
             aria-label={isCurrent && playing ? t('common.pause') : t('common.play')}>
             {isCurrent && playing ? <IPause size={22} /> : <IPlay size={22} />}

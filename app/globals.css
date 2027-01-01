@@ -487,3 +487,7 @@ html[lang="km"] .t-title, html[lang="km"] .t-sub { line-height: 1.5; }
   vertical-align: middle; box-shadow: 0 0 10px rgba(255, 90, 80, .45);
 }
 .tile-new { position: absolute; top: 10px; left: 10px; margin: 0; font-size: 11px; padding: 3px 9px; z-index: 2; }
+
+/* Moving cover (components/AnimatedCover.js) */
+.anim-cover { position: relative; width: 100%; aspect-ratio: 1; }
+.anim-cover > .cover, .anim-cover > canvas { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; border-radius: inherit; }

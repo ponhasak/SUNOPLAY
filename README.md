@@ -6,6 +6,7 @@ A dark, Spotify-style web app for sharing your music with listeners for free. Yo
 - **Add songs by copying.** Copy audio files (mp3, m4a, aac, flac, wav, ogg, opus, webm) into a playlist folder. They appear within a few seconds, or press the refresh button.
 - Feed, Top Charts, Playlists, Favorites, Listen Later, History, My Stats, Search, Artist and Album pages, About us and Donate.
 - Player with seek, volume, shuffle, repeat (all/one), queue, keyboard (Space, Shift+←/→) and lock-screen/headphone controls.
+- Moving covers: the big cover of the playing song comes to life (records spin, waves flow, fire flickers, rain falls). It works by itself on every cover, with no video files. Code: `components/AnimatedCover.js`.
 - Works on phones: drawer menu, compact player and a full-screen Now Playing view.
 
 ## Run it
