@@ -36,6 +36,10 @@ function randomCover(seed) {
   return `/covers/${encodeURIComponent(COVER_LIB[h % COVER_LIB.length])}`;
 }
 
+const streamUrl = (id) => `/api/stream/${id}`;
+const isIOS = () => typeof navigator !== 'undefined'
+  && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
 export function StoreProvider({ children, initialLang = 'en' }) {
   const [library, setLibrary] = useState({ playlists: [], tracks: [], charts: {} });
   const [loading, setLoading] = useState(true);
@@ -105,21 +109,84 @@ export function StoreProvider({ children, initialLang = 'en' }) {
     const a = new Audio();
     a.preload = 'metadata';
     audioRef.current = a;
+    // Tell iPhones this page is a music player, so sound may go on with the screen locked.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     return () => { a.pause(); a.src = ''; };
   }, []);
   useEffect(() => { if (audioRef.current) audioRef.current.volume = volume; }, [volume]);
 
   const report = useRef({ id: null, sec: 0, sent: false });
   const pendingSec = useRef(0);
+  // With the screen locked, a phone freezes the page as soon as it goes silent. So the next song is
+  // picked and downloaded while the current one still plays, and can start with no gap.
+  const plan = useRef(null);       // id of the next song when shuffling
+  const preload = useRef(null);    // { id, url, ctrl, failedAt }
+  const blobUrl = useRef(null);    // downloaded song that is playing now
+  const resumeOnShow = useRef(false);
+  const dropPreload = useCallback(() => {
+    const p = preload.current;
+    preload.current = null;
+    if (p) { p.ctrl.abort(); if (p.url) URL.revokeObjectURL(p.url); }
+  }, []);
+  useEffect(() => () => {
+    dropPreload();
+    if (blobUrl.current) { URL.revokeObjectURL(blobUrl.current); blobUrl.current = null; }
+  }, [dropPreload]);
+
+  // Queue position that follows the current song, or -1 at the end of the queue.
+  const nextIndex = useCallback(() => {
+    const { queue: q, index: i, repeat: r, shuffle: s } = st.current;
+    if (!q.length) return -1;
+    if (s && q.length > 1) {
+      let n = plan.current ? q.indexOf(plan.current) : -1;
+      if (n < 0 || n === i) { do { n = Math.floor(Math.random() * q.length); } while (n === i); }
+      plan.current = q[n];
+      return n;
+    }
+    if (i + 1 < q.length) return i + 1;
+    return r === 'all' ? 0 : -1;
+  }, []);
+
+  const preloadNext = useCallback(() => {
+    const n = st.current.repeat === 'one' ? -1 : nextIndex();
+    const id = n >= 0 && n !== st.current.index ? st.current.queue[n] : null;
+    const old = preload.current;
+    if (old && old.id === id && !(old.failedAt && Date.now() - old.failedAt > 20000)) return;
+    dropPreload();
+    if (!id) return;
+    const p = { id, url: null, ctrl: new AbortController(), failedAt: 0 };
+    preload.current = p;
+    fetch(streamUrl(id), { signal: p.ctrl.signal })
+      .then((res) => { if (!res.ok) throw new Error(String(res.status)); return res.blob(); })
+      .then((b) => { if (preload.current === p) p.url = URL.createObjectURL(b); })
+      .catch(() => { p.failedAt = Date.now(); }); // it will be streamed instead
+  }, [nextIndex, dropPreload]);
+
+  const startAudio = useCallback(() => {
+    resumeOnShow.current = false;
+    audioRef.current.play().catch((e) => {
+      if (e?.name === 'AbortError') return; // another song was started
+      setPlaying(false);
+      if (document.visibilityState === 'hidden') resumeOnShow.current = true;
+    });
+  }, []);
+
   const loadAndPlay = useCallback((id) => {
     const a = audioRef.current;
     if (!a || !id) return;
-    report.current = { id, sec: 0, sent: false };
-    a.src = `/api/stream/${id}`;
-    a.play().catch(() => setPlaying(false));
+    report.current = { id, sec: 0, sent: false, retried: false };
+    plan.current = null;
+    const oldBlob = blobUrl.current;
+    const p = preload.current;
+    blobUrl.current = null;
+    if (p && p.id === id && p.url) { blobUrl.current = p.url; preload.current = null; }
+    else dropPreload();
+    a.src = blobUrl.current || streamUrl(id);
+    startAudio();
+    if (oldBlob) URL.revokeObjectURL(oldBlob);
     setHistory((h) => [{ id, at: Date.now() }, ...h].slice(0, 500));
     setPlays((p) => ({ ...p, [id]: (p[id] || 0) + 1 }));
-  }, [setHistory, setPlays]);
+  }, [setHistory, setPlays, startAudio, dropPreload]);
 
   const playAt = useCallback((q, i) => {
     setQueue(q); setIndex(i); loadAndPlay(q[i]);
@@ -137,18 +204,16 @@ export function StoreProvider({ children, initialLang = 'en' }) {
   }, [playAt, setShuffle]);
 
   const next = useCallback((auto = false) => {
-    const { queue: q, index: i, repeat: r, shuffle: s } = st.current;
+    const { queue: q, repeat: r } = st.current;
     if (!q.length) return;
-    if (auto && r === 'one') { const a = audioRef.current; a.currentTime = 0; a.play(); return; }
-    let n;
-    if (s && q.length > 1) { do { n = Math.floor(Math.random() * q.length); } while (n === i); }
-    else n = i + 1;
-    if (n >= q.length) {
-      if (r === 'all' || !auto) n = 0;
+    if (auto && r === 'one') { audioRef.current.currentTime = 0; startAudio(); return; }
+    let n = nextIndex();
+    if (n < 0) {
+      if (!auto) n = 0;
       else { setPlaying(false); return; }
     }
     setIndex(n); loadAndPlay(q[n]);
-  }, [loadAndPlay]);
+  }, [loadAndPlay, nextIndex, startAudio]);
 
   const prev = useCallback(() => {
     const a = audioRef.current;
@@ -167,6 +232,7 @@ export function StoreProvider({ children, initialLang = 'en' }) {
       if (ids.length) playList(ids, 0);
       return;
     }
+    resumeOnShow.current = false;
     if (a.paused) a.play().catch(() => {}); else a.pause();
   }, [library.tracks, playList]);
 
@@ -176,11 +242,25 @@ export function StoreProvider({ children, initialLang = 'en' }) {
   useEffect(() => {
     const a = audioRef.current;
     if (!a) return;
+    const ios = isIOS();
     let lastT = 0;
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
     const onEnded = () => next(true);
-    const onErr = () => { if (a.src) { notify(t('toast.cantPlay')); setTimeout(() => next(true), 800); } };
+    const onErr = () => {
+      const rep = report.current;
+      // A dropped connection: reconnect once at the same spot before skipping the song.
+      if (a.src && rep.id && !rep.retried) {
+        rep.retried = true;
+        const at = a.currentTime;
+        const wasPlaying = !a.paused;
+        a.src = streamUrl(rep.id);
+        if (at > 0) a.addEventListener('loadedmetadata', () => { if (report.current === rep) a.currentTime = at; }, { once: true });
+        if (wasPlaying) startAudio();
+        return;
+      }
+      if (a.src) { notify(t('toast.cantPlay')); setTimeout(() => next(true), 800); }
+    };
     const onTime = () => {
       const t = a.currentTime;
       if (t > lastT && t - lastT < 2) {
@@ -196,10 +276,18 @@ export function StoreProvider({ children, initialLang = 'en' }) {
         }
       }
       lastT = t;
+      if (a.paused) return;
+      if (t > 10 || t > a.duration / 2) preloadNext();
+      // A locked iPhone may never report that a song ended, so change songs just before the end.
+      if (ios && document.visibilityState === 'hidden' && a.duration - t < 0.6
+        && (st.current.repeat === 'one' || nextIndex() >= 0)) next(true);
     };
     const flush = () => { if (pendingSec.current > 0) { const d = pendingSec.current; pendingSec.current = 0; setListenSec((s) => s + d); } };
     const iv = setInterval(flush, 15000);
-    const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flush();
+      else if (resumeOnShow.current) startAudio();
+    };
     a.addEventListener('pause', flush); a.addEventListener('ended', flush);
     document.addEventListener('visibilitychange', onHide);
     a.addEventListener('play', onPlay); a.addEventListener('pause', onPause);
@@ -213,7 +301,7 @@ export function StoreProvider({ children, initialLang = 'en' }) {
       document.removeEventListener('visibilitychange', onHide);
       clearInterval(iv); flush();
     };
-  }, [next, notify, setListenSec]);
+  }, [next, nextIndex, preloadNext, startAudio, notify, setListenSec]);
 
   // Media Session (lock screen / headphones controls)
   useEffect(() => {
@@ -230,6 +318,10 @@ export function StoreProvider({ children, initialLang = 'en' }) {
     navigator.mediaSession.setActionHandler('nexttrack', () => next(false));
     try { navigator.mediaSession.setActionHandler('seekto', (d) => seek(d.seekTime)); } catch {}
   }, [current, playlistMap, prev, next, seek]);
+
+  useEffect(() => {
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : current ? 'paused' : 'none';
+  }, [playing, current]);
 
   // Keyboard: space = play/pause, shift+arrows = prev/next
   useEffect(() => {
